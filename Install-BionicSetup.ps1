@@ -175,27 +175,6 @@ if ($combined -lt ($mainModelGB + 5)) {
   Warn 'Expect it to be slow. The optional 9B model (-IncludeOptional) is a lighter choice.'
 }
 
-# --- NVIDIA: make sure a current CUDA engine is installed and selected ----
-if ($gpuName -match 'NVIDIA|GeForce|RTX') {
-  Step 'NVIDIA GPU: checking the CUDA engine'
-  $cudaEngine = 'llama.cpp-win-x86_64-nvidia-cuda12-avx2'
-  if ($DryRun) { Say "  [dry-run] would install and select $cudaEngine unless CUDA 12/13 is already selected" }
-  else {
-    $check = [string][char]0x2713
-    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-    function Test-CudaSelected {
-      [bool](& $lms runtime ls | Where-Object { $_ -match 'llama\.cpp.*cuda1[23]' -and $_.Contains($check) })
-    }
-    if (Test-CudaSelected) { Say '  A CUDA 12/13 engine is already selected.' }
-    else {
-      if (-not (& $lms runtime ls | Select-String -SimpleMatch $cudaEngine)) { & $lms runtime get $cudaEngine -y }
-      & $lms runtime select $cudaEngine --latest
-      if (Test-CudaSelected) { Say '  CUDA 12 engine selected.' }
-      else { Warn 'CUDA 12 is NOT selected, so models may run slowly. In Bionic, pick the CUDA 12 llama.cpp engine in the runtime settings.' }
-    }
-  }
-}
-
 # --- Download models -----------------------------------------------------
 $manifest = Read-JsonFile (Join-Path $ScriptDir 'models.json')
 if (-not $manifest) { Die 'models.json not found next to this script.' }
@@ -297,6 +276,28 @@ if (Test-Path $BionicDir) {
   }
 } else {
   Step 'Skipping Bionic settings (app folder not present yet)'
+}
+
+# (After the settings step: lms may start Bionic, which blocks settings edits.)
+# --- NVIDIA: make sure a current CUDA engine is installed and selected ----
+if ($gpuName -match 'NVIDIA|GeForce|RTX') {
+  Step 'NVIDIA GPU: checking the CUDA engine'
+  $cudaEngine = 'llama.cpp-win-x86_64-nvidia-cuda12-avx2'
+  if ($DryRun) { Say "  [dry-run] would install and select $cudaEngine unless CUDA 12/13 is already selected" }
+  else {
+    $check = [string][char]0x2713
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+    function Test-CudaSelected {
+      [bool](& $lms runtime ls | Where-Object { $_ -match 'llama\.cpp.*cuda1[23]' -and $_.Contains($check) })
+    }
+    if (Test-CudaSelected) { Say '  A CUDA 12/13 engine is already selected.' }
+    else {
+      if (-not (& $lms runtime ls | Select-String -SimpleMatch $cudaEngine)) { & $lms runtime get $cudaEngine -y }
+      & $lms runtime select $cudaEngine --latest
+      if (Test-CudaSelected) { Say '  CUDA 12 engine selected.' }
+      else { Warn 'CUDA 12 is NOT selected, so models may run slowly. In Bionic, pick the CUDA 12 llama.cpp engine in the runtime settings.' }
+    }
+  }
 }
 
 # --- Done ----------------------------------------------------------------

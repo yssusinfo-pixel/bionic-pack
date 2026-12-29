@@ -72,7 +72,17 @@ user at the optional 9B.
 
 ---
 
-## Install
+## Easiest way
+
+1. Install **LM Studio Bionic** from <https://lmstudio.ai> and open it once.
+2. Download this repo as a ZIP and unzip it.
+3. Double-click **START-HERE.bat** and follow what it says.
+
+It downloads the models if needed, applies the settings, unloads other models,
+loads Qwen, and measures its speed. The result is saved to `report.txt` and
+copied to your clipboard; nothing is sent anywhere.
+
+## Manual install
 
 1. Install **LM Studio Bionic** from <https://lmstudio.ai> and open it once (so
    it creates its config folder and the `lms` CLI).
