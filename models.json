@@ -1,0 +1,60 @@
+{
+  "_comment": "Model manifest for the Bionic local-agent setup. 'hfRepo@variant' is what the installer passes to 'lms get'. sizeGB is approximate on-disk size. role describes how the setup uses each model.",
+  "schemaVersion": 1,
+  "models": [
+    {
+      "id": "qwen4-35b-a3b-coder-uncensored-abliterated-i1",
+      "role": "main-coder",
+      "tier": "core",
+      "hfRepo": "mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF",
+      "variant": "IQ4_XS",
+      "file": "Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
+      "sizeGB": 31.5,
+      "notes": "Primary agentic/coding model. 35B MoE (A3B active). Loaded with the tuned context + GPU offload."
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017-distill-qwen-9b-abliterated",
+      "role": "fast-backup",
+      "tier": "core",
+      "hfRepo": "mradermacher/DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Abliterated-GGUF",
+      "variant": "Q8_0",
+      "file": "DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Abliterated.Q8_0.gguf",
+      "sizeGB": 9.8,
+      "notes": "Fast model for quick questions. ~61 tok/s write on the reference rig."
+    },
+    {
+      "id": "gemma-4-e4b-it-obliterated",
+      "role": "vision-subagent",
+      "tier": "core",
+      "hfRepo": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED",
+      "variant": "Q8_0",
+      "file": "gemma-4-E4B-it-OBLITERATED-Q8_0.gguf",
+      "indexedId": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED/gemma-4-E4B-it-OBLITERATED-Q8_0.gguf",
+      "sizeGB": 8.0,
+      "notes": "Vision helper. Set as Bionic's vision subagent model."
+    },
+    {
+      "id": "ornith-1.5-9b-obliterated",
+      "role": "extra",
+      "tier": "optional",
+      "hfRepo": "OBLITERATUS/Ornith-1.5-9B-OBLITERATED",
+      "variant": "Q8_0",
+      "file": "Ornith-1.5-9B-OBLITERATED-Q8_0.gguf",
+      "sizeGB": 9.8,
+      "notes": "Optional uncensored 9B."
+    },
+    {
+      "id": "qwen4-35b-a3b-obliterated",
+      "role": "extra",
+      "tier": "optional",
+      "hfRepo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+      "variant": "Q4_K_M",
+      "file": "Qwen4-35B-A3B-OBLITERATED-Q4_K_M.gguf",
+      "sizeGB": 35.5,
+      "notes": "Optional uncensored 35B MoE sibling of the main coder."
+    }
+  ],
+  "embedding": {
+    "_comment": "nomic-embed-text-v1.5 ships bundled with Bionic (autoLoadBundledLLM). No separate download needed."
+  }
+}

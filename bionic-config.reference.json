@@ -1,0 +1,47 @@
+{
+  "_comment": "Reference snapshot of the exact knobs this setup uses on the author's rig (RX 6700 XT 12 GB + 32 GB RAM). For manual setup or to verify what the installer applies. Not loaded by the app directly.",
+  "referenceHardware": {
+    "gpu": "AMD RX 6700 XT",
+    "vramGB": 12,
+    "cpu": "Ryzen 7 7800X3D",
+    "ramGB": 32,
+    "combinedCeilingGB": 44,
+    "runtime": "llama.cpp Vulkan (no ROCm)"
+  },
+  "mainModelLoad": {
+    "model": "qwen4-35b-a3b-coder-uncensored-abliterated-i1",
+    "contextLength": 131072,
+    "parallel": 1,
+    "gpuOffload": 0.38,
+    "cli": "lms load qwen4-35b-a3b-coder-uncensored-abliterated-i1 -c 131072 --parallel 1 --gpu 0.38"
+  },
+  "bionicSettings": {
+    "apps/bionic/settings.json": {
+      "defaultContextLength": { "type": "custom", "value": 131072 },
+      "autoLoadBundledLLM": true,
+      "modelLoadingGuardrails.mode": "high"
+    },
+    "apps/bionic/.internal/settings.json": {
+      "localModels.autoFitMinContextLength": 131072,
+      "localModels.modelLoadingGuardrails.mode": "relaxed",
+      "agent.sessionAccess": "operate",
+      "agent.webSearchEnabled": true,
+      "agent.explorationSubagentEnabled": true,
+      "agent.widgetsEnabled": true,
+      "agent.widgetFollowUpActionsEnabled": true,
+      "agent.visionSubagentModelSpecifier": {
+        "type": "indexed",
+        "indexedModelIdentifier": "OBLITERATUS/gemma-4-E4B-it-OBLITERATED/gemma-4-E4B-it-OBLITERATED-Q8_0.gguf"
+      }
+    },
+    "apps/bionic/.internal/http-server-config.json": {
+      "port": 1235
+    }
+  },
+  "notes": [
+    "256K context left only ~0.9 GB RAM free, so 128K was chosen.",
+    "Download models one at a time; concurrent lms get pulls stalled.",
+    "Use plain variant names with lms get (@IQ4_XS, not @i1-IQ4_XS).",
+    "Don't CLI-load a big model while a Bionic chat uses a different one (thrashing)."
+  ]
+}

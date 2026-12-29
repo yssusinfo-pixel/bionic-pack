@@ -1,0 +1,9 @@
+# settings backups the installer makes on the target machine
+*.bak-bionicpack
+# never ship model weights or archives
+*.gguf
+*.zip
+*.7z
+# OS / editor cruft
+Thumbs.db
+.DS_Store
