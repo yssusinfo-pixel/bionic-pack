@@ -10,17 +10,8 @@
       "variant": "IQ4_XS",
       "file": "Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf",
       "sizeGB": 31.5,
-      "notes": "Primary agentic/coding model. 35B MoE (A3B active). Loaded with the tuned context + GPU offload."
-    },
-    {
-      "id": "deepseek-v4.1-flash-1017-distill-qwen-9b-abliterated",
-      "role": "fast-backup",
-      "tier": "core",
-      "hfRepo": "mradermacher/DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Abliterated-GGUF",
-      "variant": "Q8_0",
-      "file": "DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Abliterated.Q8_0.gguf",
-      "sizeGB": 9.8,
-      "notes": "Fast model for quick questions. ~61 tok/s write on the reference rig."
+      "notes": "Primary agentic/coding model. 35B MoE (A3B active). Loaded with the tuned context + GPU offload.",
+      "indexedId": "mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.i1-IQ4_XS.gguf"
     },
     {
       "id": "gemma-4-e4b-it-obliterated",

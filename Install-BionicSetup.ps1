@@ -25,7 +25,7 @@ param(
   [switch]$SkipDownload,
   [switch]$SettingsOnly,
   [switch]$DryRun,
-  [double]$GpuHeadroomGB = 1.5
+  [double]$GpuHeadroomGB = 3.5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,9 +72,11 @@ function Get-VramBytes {
 
 function Get-GpuName {
   try {
-    $g = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |
-         Where-Object { $_.Name -notmatch 'Microsoft Basic|Remote|Meta' } |
-         Select-Object -First 1
+    $all = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue |
+         Where-Object { $_.Name -notmatch 'Microsoft Basic|Remote|Meta' })
+    # A PC can have an AMD/Intel iGPU plus an NVIDIA card: prefer the NVIDIA one
+    $g = $all | Where-Object { $_.Name -match 'NVIDIA|GeForce|RTX' } | Select-Object -First 1
+    if (-not $g) { $g = $all | Select-Object -First 1 }
     if ($g) { return $g.Name }
   } catch {}
   return 'unknown GPU'
@@ -151,21 +153,48 @@ function Choose-Context($ram) {
   return 16384
 }
 $context = Choose-Context $ramGB
+# The whole model fits in VRAM on big cards, so system RAM is not the limit there
+if ($vramGB -ge 26) { $context = 131072 }
 
 # --- Choose GPU offload for the main model from VRAM ---------------------
 $mainModelGB = 31.5
-$offload = [math]::Round([math]::Max(0.0, [math]::Min(1.0, ($vramGB - $GpuHeadroomGB) / $mainModelGB)), 2)
+# GPU memory needed for full offload, from 'lms load --estimate-only':
+# 19.8 GiB at 8K context up to 22.15 GiB at 128K. (Smaller than the file:
+# part of this model stays in system RAM even at full offload.)
+$fullGpuGB = 19.6 + 2.55 * ($context / 131072)
+$ratio = ($vramGB - $GpuHeadroomGB) / $fullGpuGB
+if ($ratio -ge 1) { $offload = 'max' }
+else { $offload = [math]::Round([math]::Max(0.0, $ratio), 2).ToString([Globalization.CultureInfo]::InvariantCulture) }
 
 Step 'Chosen load parameters (main coder model)'
 Say ("  context length : {0} tokens" -f $context)
-Say ("  gpu offload    : {0}  (0=CPU only, 1=full GPU)" -f $offload)
+Say ("  gpu offload    : {0}  (0=CPU only, max=full GPU)" -f $offload)
 Say ("  parallel       : 1")
 if ($combined -lt ($mainModelGB + 5)) {
   Warn ("This machine's combined memory (~{0} GB) is tight for the 31.5 GB main model." -f ([math]::Round($combined,1)))
-  Warn 'The 9B fast-backup model will still run comfortably. Consider using it as primary.'
+  Warn 'Expect it to be slow. The optional 9B model (-IncludeOptional) is a lighter choice.'
 }
-if ($gpuName -match 'NVIDIA') { Say '  (NVIDIA detected: LM Studio will pick the CUDA runtime automatically.)' }
-elseif ($gpuName -match 'AMD|Radeon') { Say '  (AMD detected: LM Studio will pick the Vulkan runtime automatically.)' }
+
+# --- NVIDIA: make sure a current CUDA engine is installed and selected ----
+if ($gpuName -match 'NVIDIA|GeForce|RTX') {
+  Step 'NVIDIA GPU: checking the CUDA engine'
+  $cudaEngine = 'llama.cpp-win-x86_64-nvidia-cuda12-avx2'
+  if ($DryRun) { Say "  [dry-run] would install and select $cudaEngine unless CUDA 12/13 is already selected" }
+  else {
+    $check = [string][char]0x2713
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+    function Test-CudaSelected {
+      [bool](& $lms runtime ls | Where-Object { $_ -match 'llama\.cpp.*cuda1[23]' -and $_.Contains($check) })
+    }
+    if (Test-CudaSelected) { Say '  A CUDA 12/13 engine is already selected.' }
+    else {
+      if (-not (& $lms runtime ls | Select-String -SimpleMatch $cudaEngine)) { & $lms runtime get $cudaEngine -y }
+      & $lms runtime select $cudaEngine --latest
+      if (Test-CudaSelected) { Say '  CUDA 12 engine selected.' }
+      else { Warn 'CUDA 12 is NOT selected, so models may run slowly. In Bionic, pick the CUDA 12 llama.cpp engine in the runtime settings.' }
+    }
+  }
+}
 
 # --- Download models -----------------------------------------------------
 $manifest = Read-JsonFile (Join-Path $ScriptDir 'models.json')
@@ -180,7 +209,7 @@ if ($SkipDownload) {
   Step 'Skipping model downloads (-SkipDownload / -SettingsOnly)'
 } else {
   Step ("Downloading {0} model(s) via lms get (one at a time)" -f $toGet.Count)
-  Warn 'Large downloads (~50 GB for core, ~95 GB with optional). Concurrent pulls are avoided on purpose.'
+  Warn 'Large downloads (~40 GB for core, ~87 GB with optional). Concurrent pulls are avoided on purpose.'
   foreach ($m in $toGet) {
     $arg = "$($m.hfRepo)@$($m.variant)"
     Say ("  - {0}  [{1}, ~{2} GB]" -f $m.id, $m.role, $m.sizeGB) 'White'
@@ -247,8 +276,13 @@ if (Test-Path $BionicDir) {
             Ensure-Prop $intObj.agent 'visionSubagentModelSpecifier' $spec
           }
         }
+        # New chats start on the main Qwen model
+        $main = $manifest.models | Where-Object { $_.role -eq 'main-coder' } | Select-Object -First 1
+        if ($main -and ($intObj.PSObject.Properties.Name -contains 'sessions')) {
+          Ensure-Prop $intObj.sessions 'lastSelectedModelSpecifier' ([pscustomobject]@{ type = 'indexed'; indexedModelIdentifier = $main.indexedId })
+        }
         Save-Json $intObj $int
-        Say '  .internal\settings.json updated (autofit, guardrails, agent tools, vision subagent).'
+        Say '  .internal\settings.json updated (autofit, guardrails, agent tools, vision subagent, Qwen as starting model).'
       }
     } else { Warn "Could not read $int (open Bionic once?)." }
 

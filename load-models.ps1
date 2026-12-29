@@ -7,9 +7,8 @@
 
   Usage:
       .\load-models.ps1                 # load the main-coder model
-      .\load-models.ps1 -Role fast-backup
-      .\load-models.ps1 -Id deepseek-v4.1-flash-1017-distill-qwen-9b-abliterated
-      .\load-models.ps1 -GpuHeadroomGB 1.0   # push more layers onto the GPU
+      .\load-models.ps1 -Id ornith-1.5-9b-obliterated
+      .\load-models.ps1 -GpuHeadroomGB 2.5   # push more layers onto the GPU
 
   Note: don't CLI-load a big model while you have an active Bionic chat using a
   different model - two ~30 GB models at once will thrash. Switch models inside
@@ -20,7 +19,8 @@
 param(
   [string]$Role = 'main-coder',
   [string]$Id,
-  [double]$GpuHeadroomGB = 1.5
+  [double]$GpuHeadroomGB = 3.5,
+  [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,11 +58,24 @@ if ($ramGB -ge 28) { $context = 131072 }
 elseif ($ramGB -ge 20) { $context = 65536 }
 elseif ($ramGB -ge 14) { $context = 32768 }
 else { $context = 16384 }
+if ($vramGB -ge 26) { $context = 131072 }
 
-$offload = [math]::Round([math]::Max(0.0, [math]::Min(1.0, ($vramGB - $GpuHeadroomGB) / [double]$model.sizeGB)), 2)
+# Ask lms how much GPU memory full offload needs; fall back to the file size.
+$fullGpuGB = [double]$model.sizeGB
+# lms prints the estimate on stderr, which PS 5.1 treats as an error under 'Stop'.
+$ErrorActionPreference = 'Continue'
+$est = (& $lms load $model.id -c $context --parallel 1 --gpu max --estimate-only -y 2>&1 | ForEach-Object { "$_" }) -join "`n"
+$ErrorActionPreference = 'Stop'
+if ($est -match 'Estimated GPU Memory:\s+([\d.]+)\s+GiB') {
+  $fullGpuGB = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)
+}
+$ratio = ($vramGB - $GpuHeadroomGB) / $fullGpuGB
+if ($ratio -ge 1) { $offload = 'max' }
+else { $offload = [math]::Round([math]::Max(0.0, $ratio), 2).ToString([Globalization.CultureInfo]::InvariantCulture) }
 
 Write-Host ("Loading {0} ({1})" -f $model.id, $model.role) -ForegroundColor Cyan
 Write-Host ("  context={0}  gpu={1}  parallel=1  (VRAM {2} GB / RAM {3} GB)" -f $context, $offload, $vramGB, $ramGB)
 
+if ($DryRun) { Write-Host '  (dry run: not loading)'; exit 0 }
 & $lms load $model.id -c $context --parallel 1 --gpu $offload --identifier $model.id
 exit $LASTEXITCODE

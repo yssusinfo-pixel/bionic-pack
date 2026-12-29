@@ -17,7 +17,6 @@ there's nothing to redistribute.
 | Role | Model | Quant | ~Size | Tier |
 |------|-------|-------|-------|------|
 | Main coder / agent | Qwen4-35B-A3B-Coder-Uncensored-Abliterated | IQ4_XS | 31.5 GB | core |
-| Fast backup | DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B | Q8_0 | 9.8 GB | core |
 | Vision subagent | gemma-4-E4B-it-OBLITERATED | Q8_0 | 8.0 GB | core |
 | Extra (uncensored 9B) | Ornith-1.5-9B-OBLITERATED | Q8_0 | 9.8 GB | optional |
 | Extra (uncensored 35B) | Qwen4-35B-A3B-OBLITERATED | Q4_K_M | 35.5 GB | optional |
@@ -32,6 +31,7 @@ separate download.
 - Agent tools: **operate** session access, web search, exploration subagent,
   and widgets all enabled
 - Vision subagent set to the gemma-4-E4B model
+- New chats start on the main Qwen model
 - Local server port set to 1235
 
 **Tools / skills:** the setup uses Bionic's built-in skills (browser control,
@@ -59,13 +59,16 @@ It reads the recipient's real VRAM (from the driver registry, which avoids the
 4 GB reporting cap on large cards) and total RAM, then:
 
 - **Context length** by RAM: ≥28 GB → 128K, ≥20 GB → 64K, ≥14 GB → 32K, else 16K.
-- **GPU offload** for the main model: `(VRAM_GB − 1.5) / model_GB`, clamped 0–1.
-  On a 12 GB card that lands near my 0.33–0.38; on a 24 GB card it goes much higher.
-- **Runtime** is left to LM Studio: Vulkan is auto-picked on AMD, CUDA on NVIDIA.
-  (I did **not** force Vulkan, since that would be wrong on an NVIDIA box.)
+  Cards with 26 GB+ VRAM always get 128K.
+- **GPU offload** for the main model: `(VRAM − 3.5) / GPU memory needed` (~22 GB at
+  128K). A 12 GB card gets my 0.38, a 24 GB card ~0.93, and a 32 GB card goes
+  fully on the GPU. This applies to the `lms load` command and `load-models.ps1`;
+  when you load inside the app, Bionic does its own fitting.
+- **Engine:** on NVIDIA the installer installs and selects the CUDA 12 llama.cpp
+  engine (unless CUDA 12/13 is already selected). On AMD it is left to LM Studio.
 
 If a machine is too small for the 31.5 GB main model, it warns and points the
-user at the 9B fast-backup as a primary.
+user at the optional 9B.
 
 ---
 
@@ -96,11 +99,24 @@ user at the 9B fast-backup as a primary.
 
 ```powershell
 .\load-models.ps1                    # main coder model
-.\load-models.ps1 -Role fast-backup  # the 9B
-.\load-models.ps1 -GpuHeadroomGB 1.0 # push more layers onto the GPU
+.\load-models.ps1 -Id ornith-1.5-9b-obliterated  # the optional 9B
+.\load-models.ps1 -GpuHeadroomGB 2.5 # push more layers onto the GPU
 ```
 
 ---
+
+## Running slow?
+
+Load the model, then run these:
+
+```powershell
+$lms = "$env:USERPROFILE\.lmstudio\bin\lms.exe"
+& $lms runtime ls   # NVIDIA: the check mark should be on a cuda12 or cuda13 engine
+& $lms ps           # only one big model should be loaded
+nvidia-smi          # NVIDIA: GPU memory should be well used, but not full
+```
+
+Re-running `.\Install-BionicSetup.ps1 -SettingsOnly` with Bionic closed fixes the engine.
 
 ## Files
 
